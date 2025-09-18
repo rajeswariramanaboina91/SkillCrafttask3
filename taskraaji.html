@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DOM Practice: Full Calculator</title>
+  <style>
+    /* ---------- Base & Layout ---------- */
+    :root {
+      --bg: #0f1220;
+      --panel: #171a2b;
+      --accent: #7c89ff;
+      --accent-2: #21d4a3;
+      --text: #eef1ff;
+      --muted: #9aa0c3;
+      --danger: #ff6b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 600px at 20% -10%, #1b1f38, transparent),
+                  radial-gradient(1000px 500px at 120% 10%, #1a243c, transparent),
+                  var(--bg);
+      color: var(--text);
+      font: 16px/1.35 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+
+    /* ---------- Display ---------- */
+    .display {
+      padding: 18px 18px 8px 18px;
+      display: grid;
+      gap: 6px;
+      background: linear-gradient(180deg, rgba(255,255,255,.04), transparent);
+    }
+
+    .history {
+      min-height: 20px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+      word-break: break-all;
+      user-select: none;
+    }
+
+    .screen {
+      width: 100%;
+      padding: 12px 10px;
+      font-size: clamp(22px, 5vw, 34px);
+      text-align: right;
+      color: var(--text);
+      background: #0c0f1a;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 12px;
+      outline: none;
+    }
+
+    .screen.error {
+      border-color: var(--danger);
+      color: #ffdada;
+    }
+
+    /* ---------- Buttons Grid ---------- */
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 14px;
+    }
+
+    button.key {
+      -webkit-tap-highlight-color: transparent;
+      appearance: none;
+      border: none;
+      padding: 14px 10px;
+      font-size: 18px;
+      border-radius: 14px;
+      background: #111427;
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+      cursor: pointer;
+      transition: transform .05s ease, box-shadow .2s ease, background .2s ease;
+      user-select: none;
+    }
+
+    button.key:hover { box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+    button.key:active { transform: translateY(1px); }
+
+    .op { background: #14172d; color: #cfd5ff; }
+    .accent { background: var(--accent); color: #07102a; font-weight: 700; }
+    .accent-2 { background: var(--accent-2); color: #021b14; font-weight: 700; }
+    .danger { background: #2a1420; color: #ffd0d0; }
+
+    .span-2 { grid-column: span 2; }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 0 12px;
+      user-select: none;
+    }
+    footer kbd {
+      background: #0c0f1a;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 6px;
+      padding: 0 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="Calculator app">
+    <section class="display">
+      <div class="history" id="history" aria-live="polite"></div>
+      <input id="screen" class="screen" type="text" inputmode="numeric" aria-label="Calculator display" readonly />
+    </section>
+
+    <section class="keys" aria-label="Calculator keys">
+      <!-- Row 1 -->
+      <button class="key danger" data-action="clear" aria-label="Clear (Esc)">C</button>
+      <button class="key" data-action="backspace" aria-label="Backspace (Backspace)">⌫</button>
+      <button class="key" data-action="percent" aria-label="Percent">%</button>
+      <button class="key op" data-value="/" aria-label="Divide">÷</button>
+
+      <!-- Row 2 -->
+      <button class="key" data-value="7">7</button>
+      <button class="key" data-value="8">8</button>
+      <button class="key" data-value="9">9</button>
+      <button class="key op" data-value="*" aria-label="Multiply">×</button>
+
+      <!-- Row 3 -->
+      <button class="key" data-value="4">4</button>
+      <button class="key" data-value="5">5</button>
+      <button class="key" data-value="6">6</button>
+      <button class="key op" data-value="-" aria-label="Subtract">−</button>
+
+      <!-- Row 4 -->
+      <button class="key" data-value="1">1</button>
+      <button class="key" data-value="2">2</button>
+      <button class="key" data-value="3">3</button>
+      <button class="key op" data-value="+" aria-label="Add">+</button>
+
+      <!-- Row 5 -->
+      <button class="key" data-action="toggle-sign" aria-label="Toggle sign">±</button>
+      <button class="key" data-value="0">0</button>
+      <button class="key" data-value=".">.</button>
+      <button id="equals" class="key accent" data-action="equals" aria-label="Equals (Enter)">=</button>
+
+      <!-- Extra Row -->
+      <button class="key op span-2" data-value="(" aria-label="Left parenthesis">(</button>
+      <button class="key op span-2" data-value=")" aria-label="Right parenthesis">)</button>
+    </section>
+
+    <footer>
+      Keyboard: <kbd>0–9</kbd> <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>.</kbd> <kbd>(</kbd> <kbd>)</kbd>
+      • <kbd>Enter</kbd>=equals • <kbd>Esc</kbd>=clear • <kbd>Backspace</kbd>=delete
+    </footer>
+  </main>
+
+  <script>
+    /******************************
+     * Calculator – DOM + Events  *
+     * - Input parsing & errors   *
+     * - Equals button listener   *
+     * - Keyboard input handling  *
+     ******************************/
+
+    const screen = document.getElementById('screen');
+    const historyEl = document.getElementById('history');
+    const keys = document.querySelector('.keys');
+    const equalsBtn = document.getElementById('equals');
+
+    let expr = '';
+
+    function updateScreen(errorMsg=null) {
+      if (errorMsg) {
+        screen.value = errorMsg;
+        screen.classList.add('error');
+      } else {
+        screen.value = expr || '0';
+        screen.classList.remove('error');
+      }
+    }
+
+    function clearAll() {
+      expr = '';
+      updateScreen();
+    }
+
+    function backspace() {
+      expr = expr.slice(0, -1);
+      updateScreen();
+    }
+
+    function append(val) {
+      // Prevent two operators in a row (except minus for unary situations handled by parser)
+      const last = expr.slice(-1);
+      const ops = '+-*/%)';
+      const leftParen = '(';
+      if (!expr && (val === ')' || val === '*/%)')) return; // no-op guards
+
+      // Avoid leading operators other than unary '-'
+      if (!expr && ['+','*','/'].includes(val)) return;
+
+      // Avoid multiple decimals within the same number segment
+      if (val === '.') {
+        const seg = lastNumberSegment(expr);
+        if (seg.includes('.')) return; // already has a dot
+      }
+
+      // Prevent operator right after another operator (except parentheses and unary '-')
+      if (ops.includes(val)) {
+        if (!expr) return; // can't start with these ops
+        if ('+-*/%'.includes(last)) {
+          // replace operator if user spams operators (e.g., 1 + * -> becomes 1 *)
+          expr = expr.slice(0, -1) + val;
+          updateScreen();
+          return;
+        }
+      }
+
+      // Implicit multiplication like ")(" or ")number" or "number(" -> insert *
+      if (val === '(' && (isDigit(last) || last === ')')) {
+        expr += '*';
+      }
+      if (val === ')' && (last === '(' || '*/+-%'.includes(last))) {
+        // avoid empty parenthesis or operator before ')'
+        return;
+      }
+
+      expr += val;
+      updateScreen();
+    }
+
+    function toggleSign() {
+      // Toggle sign of the last number segment
+      const i = indexOfLastNumber(expr);
+      if (i === -1) return;
+      const start = i.start, end = i.end; // inclusive-exclusive
+      const seg = expr.slice(start, end);
+
+      if (seg.startsWith('-')) {
+        expr = expr.slice(0, start) + seg.slice(1) + expr.slice(end);
+      } else {
+        expr = expr.slice(0, start) + '-' + seg + expr.slice(end);
+      }
+      updateScreen();
+    }
+
+    function percent() {
+      // Convert last number to percentage (divide by 100)
+      const i = indexOfLastNumber(expr);
+      if (i === -1) return;
+      const start = i.start, end = i.end;
+      const seg = expr.slice(start, end);
+      if (!/^[-]?\d*(?:\.\d+)?$/.test(seg)) return;
+      const n = Number(seg);
+      const p = n / 100;
+      expr = expr.slice(0, start) + p + expr.slice(end);
+      updateScreen();
+    }
+
+    // ===== Expression Evaluation (Shunting-yard) =====
+    function evaluateExpression(input) {
+      const tokens = tokenize(input);
+      const rpn = toRPN(tokens);
+      const result = evalRPN(rpn);
+      if (!isFinite(result)) throw new Error('Math error');
+      return result;
+    }
+
+    function tokenize(s) {
+      const tokens = [];
+      let i = 0;
+      const isOp = c => '+-*/%()'.includes(c);
+      const isNum = c => /[0-9\.]/.test(c);
+      let prevType = 'START';
+
+      while (i < s.length) {
+        const c = s[i];
+        if (c === ' ') { i++; continue; }
+        if (isNum(c)) {
+          let num = c; i++;
+          while (i < s.length && isNum(s[i])) num += s[i++];
+          // validate number (max one dot)
+          if ((num.match(/\./g) || []).length > 1) throw new Error('Invalid number');
+          tokens.push({ type: 'num', value: parseFloat(num) });
+          prevType = 'num';
+          continue;
+        }
+        if (isOp(c)) {
+          if (c === '-') {
+            // unary minus if at start, after another op, or after '('
+            const unary = (prevType === 'START' || prevType === 'op' || prevType === 'lparen');
+            if (unary) { tokens.push({ type: 'op', value: 'u-' }); prevType = 'op'; i++; continue; }
+          }
+          if (c === '(') { tokens.push({ type:'lparen', value:'(' }); prevType='lparen'; i++; continue; }
+          if (c === ')') { tokens.push({ type:'rparen', value:')' }); prevType='rparen'; i++; continue; }
+          tokens.push({ type: 'op', value: c }); prevType = 'op'; i++; continue;
+        }
+        throw new Error('Invalid character');
+      }
+      return tokens;
+    }
+
+    function toRPN(tokens) {
+      const out = [];
+      const stack = [];
+      const prec = { 'u-':4, '*':3, '/':3, '%':3, '+':2, '-':2 };
+      const rightAssoc = { 'u-': true };
+
+      for (const t of tokens) {
+        if (t.type === 'num') { out.push(t); continue; }
+        if (t.type === 'op') {
+          while (stack.length) {
+            const top = stack[stack.length - 1];
+            if (top.type === 'op' && (
+              (rightAssoc[t.value] ? prec[t.value] < prec[top.value] : prec[t.value] <= prec[top.value])
+            )) {
+              out.push(stack.pop());
+            } else break;
+          }
+          stack.push(t);
+          continue;
+        }
+        if (t.type === 'lparen') { stack.push(t); continue; }
+        if (t.type === 'rparen') {
+          let found = false;
+          while (stack.length) {
+            const x = stack.pop();
+            if (x.type === 'lparen') { found = true; break; }
+            out.push(x);
+          }
+          if (!found) throw new Error('Mismatched parentheses');
+          continue;
+        }
+      }
+      while (stack.length) {
+        const x = stack.pop();
+        if (x.type === 'lparen') throw new Error('Mismatched parentheses');
+        out.push(x);
+      }
+      return out;
+    }
+
+    function evalRPN(rpn) {
+      const st = [];
+      for (const t of rpn) {
+        if (t.type === 'num') { st.push(t.value); continue; }
+        if (t.type === 'op') {
+          if (t.value === 'u-') { st.push(-st.pop()); continue; }
+          const b = st.pop();
+          const a = st.pop();
+          if (a === undefined || b === undefined) throw new Error('Syntax error');
+          switch (t.value) {
+            case '+': st.push(a + b); break;
+            case '-': st.push(a - b); break;
+            case '*': st.push(a * b); break;
+            case '/': if (b === 0) throw new Error('Division by zero'); st.push(a / b); break;
+            case '%': st.push(a % b); break;
+            default: throw new Error('Unknown op');
+          }
+        }
+      }
+      if (st.length !== 1) throw new Error('Syntax error');
+      return st[0];
+    }
+
+    // ===== Helpers for input rules =====
+    function isDigit(c) { return /\d/.test(c); }
+
+    function lastNumberSegment(s) {
+      // returns the last contiguous number (with optional leading minus), else empty string
+      const m = /(-?\d*(?:\.\d+)?)$/.exec(s);
+      return m ? m[1] : '';
+    }
+
+    function indexOfLastNumber(s) {
+      // returns {start, end} of the last number (without surrounding ops), or -1 if none
+      const m = /(-?\d*(?:\.\d+)?)(?!.*-?\d*(?:\.\d+)?)/.exec(s);
+      if (!m) return -1;
+      const end = m.index + m[0].length;
+      const start = m.index;
+      if (m[0] === '') return -1;
+      return { start, end };
+    }
+
+    // ===== Actions =====
+    function handleEquals() {
+      if (!expr) return;
+      try {
+        const result = evaluateExpression(expr);
+        historyEl.textContent = expr + ' =';
+        expr = String(result);
+        updateScreen();
+      } catch (e) {
+        updateScreen('Error');
+        // Keep the previous expression for user to edit
+      }
+    }
+
+    // ===== Click Events =====
+    keys.addEventListener('click', (e) => {
+      const btn = e.target.closest('button.key');
+      if (!btn) return;
+      const val = btn.dataset.value;
+      const action = btn.dataset.action;
+
+      if (action === 'clear') return clearAll();
+      if (action === 'backspace') return backspace();
+      if (action === 'toggle-sign') return toggleSign();
+      if (action === 'percent') return percent();
+      if (action === 'equals') return handleEquals();
+      if (val) return append(val);
+    });
+
+    // ===== Explicit equals button listener (as requested) =====
+    equalsBtn.addEventListener('click', handleEquals);
+
+    // ===== Keyboard Support =====
+    document.addEventListener('keydown', (e) => {
+      const { key } = e;
+      if (/^[0-9]$/.test(key)) { append(key); return; }
+      if (['+','-','*','/','(',')','.'].includes(key)) { append(key); return; }
+      if (key === 'Enter' || key === '=') { e.preventDefault(); handleEquals(); return; }
+      if (key === 'Backspace') { e.preventDefault(); backspace(); return; }
+      if (key === 'Escape') { clearAll(); return; }
+      // Optional: Ctrl+% maps to percent
+      if (key === '%') { percent(); return; }
+    });
+
+    // Initialize
+    updateScreen();
+  </script>
+</body>
+</html>
